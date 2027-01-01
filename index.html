@@ -1,5 +1,6 @@
 <html>
     <head>
+        <link rel="icon" type="image/png" sizes="16x16" href="/favicon.png">
     </head>
     <body>
         <h1>upload image</h1>
@@ -7,5 +8,98 @@
             <input type="file" name="img1" id="img1">
             <input type="submit">
         </form>
+
+
+        <script>
+async function upload(file) {
+    try {
+        const form = new FormData();
+        form.append('image', await processImg(file), 'image.png');
+        const res = await fetch('/', { method: 'POST', body: form });
+        alert(res.ok ? 'Uploaded' : 'Upload failed');
+    } catch (err) {
+        alert('Upload failed: ' + err.message);
+    }
+}
+
+document.forms.upload_image.addEventListener('submit', (e) => {
+    e.preventDefault();   // stop the normal form upload
+    const file = document.getElementById('img1').files[0];
+    if (file) upload(file);
+});
+
+
+async function processImg(file, maxBytes = 100000) {
+    const img = await createImageBitmap(file);
+    const canvas = document.createElement('canvas');
+    canvas.width = 600;
+    canvas.height = 800;
+    const ctx = canvas.getContext('2d');
+
+    // white background, then fit without stretching
+    ctx.fillStyle = 'white';
+    ctx.fillRect(0, 0, 600, 800);
+    const scale = Math.min(600 / img.width, 800 / img.height);
+    const w = img.width * scale, h = img.height * scale;
+    ctx.drawImage(img, (600 - w) / 2, (800 - h) / 2, w, h);
+
+    const rgba = ctx.getImageData(0, 0, 600, 800).data;
+    let blob;
+
+    // fewer grays = smaller file
+    for (const levels of [16, 8, 4, 2]) {
+        const step = 255 / (levels - 1);
+        const rows = new Uint8Array(601 * 800); // 1 filter byte per row
+        for (let y = 0; y < 800; y++) {
+            for (let x = 0; x < 600; x++) {
+                const i = (y * 600 + x) * 4;
+                const gray = 0.299 * rgba[i] + 0.587 * rgba[i + 1] + 0.114 * rgba[i + 2];
+                rows[y * 601 + 1 + x] = Math.round(Math.round(gray / step) * step);
+            }
+        }
+        blob = await encodePng(rows, 600, 800);
+        if (blob.size <= maxBytes) break;
+    }
+    return blob;
+}
+
+async function encodePng(rows, width, height) {
+    const stream = new Blob([rows]).stream()
+        .pipeThrough(new CompressionStream('deflate'));
+    const idat = new Uint8Array(await new Response(stream).arrayBuffer());
+
+    const ihdr = new Uint8Array(13);
+    const view = new DataView(ihdr.buffer);
+    view.setUint32(0, width);
+    view.setUint32(4, height);
+    ihdr[8] = 8;  // bit depth (colour type stays 0 = grayscale)
+
+    return new Blob([
+        new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
+        chunk('IHDR', ihdr),
+        chunk('IDAT', idat),
+        chunk('IEND', new Uint8Array(0))
+    ], { type: 'image/png' });
+}
+
+function chunk(type, data) {
+    const out = new Uint8Array(data.length + 12);
+    const view = new DataView(out.buffer);
+    view.setUint32(0, data.length);
+    for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
+    out.set(data, 8);
+
+    let crc = 0xFFFFFFFF;
+    for (let i = 4; i < data.length + 8; i++) {
+        crc ^= out[i];
+        for (let k = 0; k < 8; k++) {
+            crc = (crc >>> 1) ^ (crc & 1 ? 0xEDB88320 : 0);
+        }
+    }
+    view.setUint32(data.length + 8, (crc ^ 0xFFFFFFFF) >>> 0);
+    return out;
+}
+
+        </script>
     </body>
 </html>
