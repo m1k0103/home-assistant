@@ -6,4 +6,14 @@ A home assistant kind of device which uses a joilbroken Amazon Kindle 4 and an E
 
 
 ---
-Currently working on: avoiding the Kindle's DNS checks because they prevent connectivity to the ESP's access point.
+Last finished: First working prototype. Uploaded images are processed, scaled, reduced in size, and turned into grayscale client side so the ESP doesnt have to do the processing, then saved so the Kindle can poll for it.
+
+---
+
+TODO:
+- Work on being able to create a template of what the kindle should display on the client side
+- Be able to upload a template, so that it can just be polled by Kindle.
+
+---
+### AI Usage within the Project.
+AI code was only used where declared in the comments. Apart from that, AI was used when debugging or researching solutions for problems, and it was told not to provide any code samples.
